@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Graphic World - Gestión Pro GWCTPE</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+    :root { --primary: #4a154b; --bg: #f8fafc; --success: #10b981; --danger: #ef4444; }
+    body { font-family: -apple-system, sans-serif; background: var(--bg); margin: 0; padding: 10px; color: #1e293b; padding-bottom: 60px; }
+    
+    .dashboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 15px; }
+    .stat-card { background: #e3f2fd; padding: 12px; border-radius: 12px; border: 1px solid #90caf9; text-align: center; }
+    .stat-card b { font-size: 10px; display: block; color: #0369a1; text-transform: uppercase; }
+    .stat-card span { font-size: 14px; font-weight: 800; }
+
+    .card { background: white; padding: 15px; border-radius: 16px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 15px; }
+    h1 { text-align: center; color: var(--primary); font-size: 1.4rem; margin: 5px 0; font-weight: 900; font-style: italic; }
+    
+    input { width: 100%; box-sizing: border-box; padding: 12px; margin: 5px 0; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; outline: none; }
+    input:focus { border-color: var(--primary); }
+
+    .btn { width: 100%; padding: 15px; border-radius: 12px; border: none; color: white; font-weight: bold; cursor: pointer; font-size: 15px; }
+    .btn-add { background: var(--primary); }
+    .btn-sell { background: var(--success); margin-top: 10px; }
+    .btn-pay { background: #6366f1; padding: 6px 10px; border-radius: 8px; border: none; color: white; cursor: pointer; font-size: 11px; }
+
+    /* ESTILOS FACTURA */
+    #ticket-render { position: absolute; left: -9999px; width: 450px; background: #fff; padding: 30px; color: #000; font-family: Arial, sans-serif; }
+    .tk-brand { color: var(--primary); font-size: 45px; font-style: italic; font-weight: 900; margin: 5px 0; line-height: 1; }
+    .tk-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    .tk-table th { border-bottom: 2px solid #000; text-align: left; padding: 5px 0; font-size: 14px; }
+    .tk-table td { padding: 8px 0; border-bottom: 1px solid #eee; font-size: 14px; }
+    .badge-status { font-size: 20px; font-weight: 900; border: 3px solid #000; display: inline-block; padding: 8px; margin: 15px 0; text-transform: uppercase; }
+</style>
+</head>
+<body>
+
+<h1>GRAPHIC WORLD</h1>
+
+<div class="dashboard">
+    <div class="stat-card"><b>Ventas</b><span id="stat_ventas">$0</span></div>
+    <div class="stat-card"><b>Costo Prov.</b><span id="stat_costos" style="color:var(--danger)">$0</span></div>
+    <div class="stat-card"><b>Ganancia</b><span id="stat_ganancia" style="color:var(--success)">$0</span></div>
+    <div class="stat-card"><b>Por Cobrar</b><span id="stat_pendiente" style="color:#f59e0b">$0</span></div>
+</div>
+
+<div class="card">
+    <b>👤 Registro de Venta</b>
+    <input id="in_cliente" list="db-clientes" placeholder="Nombre del Cliente" oninput="autocompletarNIT()">
+    <datalist id="db-clientes"></datalist>
+    
+    <input id="in_nit" placeholder="NIT / C.C.">
+    
+    <input id="in_concepto" list="lista-conceptos" placeholder="Concepto">
+    <datalist id="lista-conceptos">
+        <option value="Banner"><option value="Mugs"><option value="DTF"><option value="Stikers">
+        <option value="Basicas Estampadas(Camisetas)"><option value="Premium Estampadas(Camisetas)">
+        <option value="Impresión 33*48 Propalcote"><option value="Retablo 30x20"><option value="Retablo 30x40">
+        <option value="Retablo 60x40"><option value="Retablo 60x80"><option value="PVC Carta 20*30">
+        <option value="Tarjetas de Presentación"><option value="Vinilo Adhesivo"><option value="Vinilo Adhesivo Cortado">
+        <option value="Vinilo Adhesivo Cortado Plastificado"><option value="Vinilo Adhesivo Plastificado"><option value="Llaveros">
+    </datalist>
+
+    <div style="display: flex; gap: 8px;">
+        <input id="precioVenta" type="number" placeholder="Venta $">
+        <input id="precioCosto" type="number" placeholder="Costo Prov $">
+        <input id="cantidad" type="number" value="1" style="width:70px">
+    </div>
+    <button class="btn btn-add" onclick="agregarAlCarrito()">➕ AGREGAR ÍTEM</button>
+</div>
+
+<div class="card" id="cardCarrito" style="display:none;">
+    <table style="width:100%; font-size:13px;" id="bodyCarrito"></table>
+    <button class="btn btn-sell" onclick="finalizarVenta()">🚀 REGISTRAR VENTA</button>
+</div>
+
+<div class="card" style="border-top: 4px solid var(--danger);">
+    <b>⚠️ Clientes con Saldo Pendiente</b>
+    <div id="listaPendientes" style="margin-top:10px;"></div>
+</div>
+
+<div class="card">
+    <b>📜 Historial de Operaciones</b>
+    <div id="listaHistorial" style="margin-top:10px;"></div>
+</div>
+
+<div id="ticket-render">
+    <div style="text-align:center">
+        <p style="font-size:13px; margin:0">Movimiento hecho en:</p>
+        <h1 class="tk-brand">Graphic World</h1>
+        <p style="font-size:14px; margin:2px 0; font-weight:bold">NIT/C.C. 1.065.660.215</p>
+        <p style="font-size:12px; margin:2px 0; color:#555">Instagram: @graphicworld_upar</p>
+        <div id="rt_badge" class="badge-status"></div>
+        <div style="margin-top:5px"><p style="font-size:13px; margin:0">Referencia</p><b id="rt_ref" style="font-size:28px;">---</b></div>
+    </div>
+    <div style="font-size:15px; margin:15px 0; border-top:1px solid #eee; padding-top:10px;">
+        <div><b>CLIENTE:</b> <span id="rt_cliente"></span></div>
+        <div><b>NIT/CC:</b> <span id="rt_nit_f"></span></div>
+    </div>
+    <table class="tk-table">
+        <thead><tr><th>ÍTEM/CONCEPTO</th><th style="text-align:center">CANT</th><th style="text-align:right">TOTAL</th></tr></thead>
+        <tbody id="rt_items"></tbody>
+    </table>
+    <div style="margin-top:15px; border-top:2px solid #000; padding-top:10px;">
+        <b style="font-size:13px;">Relación de Pagos:</b>
+        <div id="rt_pagos_lista" style="font-size:13px; margin-top:5px;"></div>
+    </div>
+    <div id="cont_deuda" style="margin-top:10px; padding:10px; background:#fff5f5; border:1px dashed red; font-size:20px; font-weight:900; display:none; justify-content:space-between;">
+        <span>SALDO PENDIENTE</span><span id="rt_resta"></span>
+    </div>
+    <div style="padding-top:15px; font-size:26px; font-weight:900; display:flex; justify-content:space-between; border-top:1px solid #000; margin-top:10px;">
+        <span id="label_final">TOTAL PAGADO</span><span id="rt_total"></span>
+    </div>
+    <div style="text-align:center; margin-top:35px;"><h2 id="rt_pie" style="font-size:26px; font-weight:900; font-style:italic;">gracias por tu compra</h2></div>
+</div>
+
+<script>
+let carrito = [];
+let historial = JSON.parse(localStorage.getItem('gw_v26_his')) || [];
+let clientesDB = JSON.parse(localStorage.getItem('gw_v26_db_cli')) || {}; // { "Nombre": "NIT" }
+let contador = parseInt(localStorage.getItem('gw_v26_count')) || 1;
+
+function autocompletarNIT() {
+    let nombre = document.getElementById("in_cliente").value.toUpperCase();
+    if(clientesDB[nombre]) {
+        document.getElementById("in_nit").value = clientesDB[nombre];
+    }
+}
+
+function agregarAlCarrito() {
+    let con = document.getElementById("in_concepto").value;
+    let v = parseFloat(document.getElementById("precioVenta").value);
+    let c = parseFloat(document.getElementById("precioCosto").value) || 0;
+    let n = parseFloat(document.getElementById("cantidad").value) || 1;
+    if(!con || isNaN(v)) return alert("Completa los datos");
+    carrito.push({ desc: con, subVenta: v * n, subCosto: c * n, cant: n });
+    renderCarrito();
+}
+
+function renderCarrito() {
+    const b = document.getElementById("bodyCarrito");
+    document.getElementById("cardCarrito").style.display = carrito.length ? "block" : "none";
+    b.innerHTML = carrito.map(i => `<tr style="border-bottom:1px solid #eee"><td style="padding:5px">${i.desc} (x${i.cant})</td><td style="text-align:right">$${i.subVenta.toLocaleString()}</td></tr>`).join("");
+}
+
+function finalizarVenta() {
+    let totalV = carrito.reduce((s,i)=>s+i.subVenta,0);
+    let totalC = carrito.reduce((s,i)=>s+i.subCosto,0);
+    let abono = parseFloat(prompt(`Total Venta: $${totalV.toLocaleString()}\n¿Cuánto abona hoy?`, totalV));
+    if(isNaN(abono)) return;
+
+    let nombre = document.getElementById("in_cliente").value.toUpperCase() || "GENERAL";
+    let nit = document.getElementById("in_nit").value || "N/A";
+
+    // GUARDAR EN BASE DE DATOS DE CLIENTES
+    clientesDB[nombre] = nit;
+    localStorage.setItem('gw_v26_db_cli', JSON.stringify(clientesDB));
+
+    let refStr = "GWCTPE" + contador.toString().padStart(5, '0');
+    let venta = {
+        id: Date.now(), ref: refStr, cliente: nombre, nit: nit,
+        items: [...carrito], total: totalV, costoProv: totalC,
+        pagos: [{ fecha: new Date().toLocaleString(), monto: abono }],
+        pagado: abono, resta: totalV - abono
+    };
+
+    historial.push(venta); contador++;
+    save();
+    descargarFactura(venta.id);
+    
+    carrito = []; 
+    document.getElementById("in_cliente").value = ""; 
+    document.getElementById("in_nit").value = ""; 
+    document.getElementById("in_concepto").value = ""; 
+    renderCarrito(); render();
+}
+
+function registrarNuevoPago(id) {
+    let v = historial.find(x => x.id === id);
+    let pago = parseFloat(prompt(`Saldo actual: $${v.resta.toLocaleString()}\n¿Cuánto abona?`, v.resta));
+    if(isNaN(pago) || pago <= 0) return;
+    v.pagos.push({ fecha: new Date().toLocaleString(), monto: pago });
+    v.pagado += pago; v.resta = v.total - v.pagado;
+    save();
+    descargarFactura(v.id);
+    render();
+}
+
+function save() {
+    localStorage.setItem('gw_v26_his', JSON.stringify(historial));
+    localStorage.setItem('gw_v26_count', contador);
+}
+
+function render() {
+    let hDiv = document.getElementById("listaHistorial");
+    let pDiv = document.getElementById("listaPendientes");
+    let cliList = document.getElementById("db-clientes");
+    let tV = 0, tC = 0, tP = 0, tR = 0;
+    
+    hDiv.innerHTML = ""; pDiv.innerHTML = "";
+    cliList.innerHTML = Object.keys(clientesDB).map(c => `<option value="${c}">`).join("");
+
+    historial.slice().reverse().forEach(v => {
+        tV += v.total; tC += v.costoProv; tP += v.resta; tR += v.pagado;
+        hDiv.innerHTML += `<div style="padding:10px; border-bottom:1px solid #eee; font-size:12px;">
+            <b>${v.cliente}</b> | Ref: ${v.ref} | $${v.total.toLocaleString()}
+            <br>${v.resta > 0 ? `<b style="color:red">Debe: $${v.resta.toLocaleString()}</b>` : `<b style="color:green">Saldado</b>`}
+            <button onclick="descargarFactura(${v.id})" style="float:right; margin-left:5px">📥</button>
+            ${v.resta > 0 ? `<button onclick="registrarNuevoPago(${v.id})" style="float:right">➕</button>` : ''}
+        </div>`;
+        if(v.resta > 0) {
+            pDiv.innerHTML += `<div style="display:flex; justify-content:space-between; align-items:center; padding:10px; background:#fff5f5; border-radius:10px; margin-bottom:5px; border:1px solid #feb2b2;">
+                <span><b>${v.cliente}</b><br><small>Ref: ${v.ref} | Debe: $${v.resta.toLocaleString()}</small></span>
+                <button class="btn-pay" onclick="registrarNuevoPago(${v.id})">Recibir Pago</button>
+            </div>`;
+        }
+    });
+    document.getElementById("stat_ventas").innerText = "$" + tV.toLocaleString();
+    document.getElementById("stat_costos").innerText = "$" + tC.toLocaleString();
+    document.getElementById("stat_ganancia").innerText = "$" + (tR - tC).toLocaleString();
+    document.getElementById("stat_pendiente").innerText = "$" + tP.toLocaleString();
+}
+
+async function descargarFactura(id) {
+    let v = historial.find(x => x.id === id);
+    const badge = document.getElementById("rt_badge");
+    const divDeuda = document.getElementById("cont_deuda");
+    document.getElementById("rt_ref").innerText = v.ref;
+    document.getElementById("rt_cliente").innerText = v.cliente;
+    document.getElementById("rt_nit_f").innerText = v.nit;
+    document.getElementById("rt_total").innerText = "$" + v.pagado.toLocaleString();
+    document.getElementById("rt_items").innerHTML = v.items.map(i => `<tr><td>${i.desc}</td><td style="text-align:center">${i.cant}</td><td style="text-align:right">$${i.subVenta.toLocaleString()}</td></tr>`).join("");
+    document.getElementById("rt_pagos_lista").innerHTML = v.pagos.map((p, idx) => `<div style="display:flex; justify-content:space-between; border-bottom:1px dashed #ccc; padding:2px 0;"><span>Pago #${idx+1} (${p.fecha.split(',')[0]})</span><b>$${p.monto.toLocaleString()}</b></div>`).join("");
+
+    if(v.resta > 0) {
+        badge.innerText = "Deuda Pendiente"; badge.style.color = "red"; badge.style.borderColor = "red";
+        divDeuda.style.display = "flex"; document.getElementById("rt_resta").innerText = "$" + v.resta.toLocaleString();
+        document.getElementById("label_final").innerText = "TOTAL ABONADO"; document.getElementById("rt_pie").innerText = "Soporte de abono";
+    } else {
+        badge.innerText = "Paz y Salvo"; badge.style.color = "var(--success)"; badge.style.borderColor = "var(--success)";
+        divDeuda.style.display = "none"; document.getElementById("label_final").innerText = "TOTAL PAGADO"; document.getElementById("rt_pie").innerText = "gracias por tu compra";
+    }
+    const canvas = await html2canvas(document.getElementById("ticket-render"), { scale: 3 });
+    const a = document.createElement('a'); a.download = `F_${v.ref}.png`; a.href = canvas.toDataURL(); a.click();
+}
+render();
+</script>
+</body>
+</html>
